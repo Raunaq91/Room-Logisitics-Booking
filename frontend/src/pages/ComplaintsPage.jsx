@@ -1,0 +1,239 @@
+import React, { useState } from "react";
+import { useFetch } from "../hooks/useFetch";
+import { api, endpoints } from "../services/apiClient";
+import StatusBadge from "../components/StatusBadge.jsx";
+
+function ComplaintsPage() {
+  const { data: complaints, loading, error, refetch } = useFetch(endpoints.complaints);
+  const [complaintInfo, setComplaintInfo] = useState("");
+  const [roomName, setRoomName] = useState("");
+  const [messageText, setMessageText] = useState("");
+  const [photos, setPhotos] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
+
+  const handleSubmit = async () => {
+    const trimmedInfo = complaintInfo.trim();
+    const wordCount = trimmedInfo.split(/\s+/).filter(Boolean).length;
+
+    if (!trimmedInfo) {
+      setSubmitError("Complaint text is required.");
+      return;
+    }
+    if (!roomName.trim()) {
+      setSubmitError("Room name is required.");
+      return;
+    }
+    if (wordCount > 100) {
+      setSubmitError("Complaint must be 100 words or fewer.");
+      return;
+    }
+
+    setSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append('complaintInfo', trimmedInfo);
+      formData.append('roomName', roomName.trim());
+      formData.append('messageText', messageText.trim());
+      photos.forEach((photo, index) => {
+        formData.append('photos', photo);
+      });
+
+      await api.post(endpoints.equipmentFailureComplaint, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      setComplaintInfo("");
+      setMessageText("");
+      setPhotos([]);
+      refetch();
+    } catch (err) {
+      setSubmitError(err.response?.data?.error || err.message || "Submission failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div>
+      <header className="page-header">
+        <h1 className="page-title">Complaints</h1>
+        <p className="page-lead">
+          Track issues reported by rooms and logistics users.
+        </p>
+      </header>
+      <div className="card" style={{ marginBottom: "1rem" }}>
+        <h3 style={{ marginBottom: "0.75rem" }}>Report Equipment Failure</h3>
+        <p style={{ marginBottom: "1rem", color: "#475569" }}>
+          Submit an equipment failure complaint in 100 words or fewer.
+        </p>
+        <div style={{ display: "grid", gap: "0.75rem" }}>
+          <div className="field">
+            <label className="field__label" htmlFor="complaintInfo">
+              Equipment failure details
+            </label>
+            <textarea
+              id="complaintInfo"
+              className="field__input"
+              value={complaintInfo}
+              onChange={(e) => setComplaintInfo(e.target.value)}
+              placeholder="Describe the equipment issue in under 100 words"
+              rows={4}
+            />
+            <p style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.25rem" }}>
+              {complaintInfo.trim().split(/\s+/).filter(Boolean).length} / 100 words
+            </p>
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="roomName">
+              Room name
+            </label>
+            <input
+              id="roomName"
+              className="field__input"
+              value={roomName}
+              onChange={(e) => setRoomName(e.target.value)}
+              placeholder="e.g., Lab 101"
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="messageText">
+              Additional message (optional)
+            </label>
+            <input
+              id="messageText"
+              className="field__input"
+              value={messageText}
+              onChange={(e) => setMessageText(e.target.value)}
+              placeholder="Any extra information"
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="photos">
+              Upload photos (optional, max 5 images, 10MB each)
+            </label>
+            <input
+              id="photos"
+              type="file"
+              multiple
+              accept="image/*"
+              onChange={(e) => setPhotos(Array.from(e.target.files))}
+              className="field__input"
+            />
+            {photos.length > 0 && (
+              <p style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.25rem" }}>
+                {photos.length} file(s) selected
+              </p>
+            )}
+          </div>
+          {submitError && (
+            <div className="alert alert--error" role="alert">
+              {submitError}
+            </div>
+          )}
+          <button
+            className="btn btn--primary"
+            onClick={handleSubmit}
+            disabled={submitting}
+            style={{ width: "max-content" }}
+          >
+            {submitting ? "Submitting…" : "Submit Equipment Complaint"}
+          </button>
+        </div>
+      </div>
+
+      {loading && (
+        <p className="alert alert--loading">Loading complaints…</p>
+      )}
+      {error && (
+        <div className="alert alert--error" role="alert">
+          Failed to load complaints: {error.message}
+        </div>
+      )}
+
+      {!loading && !error && (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>User</th>
+                <th>Full name</th>
+                <th>Room</th>
+                <th>Info</th>
+                <th>Status</th>
+                <th>Message</th>
+                <th>Photos</th>
+                <th>Repaired Photos</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Array.isArray(complaints) && complaints.length === 0 && (
+                <tr>
+                  <td colSpan={9}>
+                    <div className="empty-state">No complaints yet.</div>
+                  </td>
+                </tr>
+              )}
+              {Array.isArray(complaints) &&
+                complaints.map((c) => (
+                  <tr key={c._id}>
+                    <td>
+                      <code style={{ fontSize: "0.8rem" }}>
+                        {String(c._id).slice(0, 8)}…
+                      </code>
+                    </td>
+                    <td>{c.user?.email || c.user}</td>
+                    <td>{c.fullName || c.user?.fullName}</td>
+                    <td>{c.roomName || "—"}</td>
+                    <td>{c.complaintInfo}</td>
+                    <td>
+                      <StatusBadge status={c.complaintStatus} />
+                    </td>
+                    <td>{c.messageText}</td>
+                    <td>
+                      {c.photos && c.photos.length > 0 ? (
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          {c.photos.map((photo, index) => (
+                            <img
+                              key={index}
+                              src={`http://localhost:3001${photo}`}
+                              alt={`Complaint photo ${index + 1}`}
+                              style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '4px' }}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td>
+                      {c.repairedPhotos && c.repairedPhotos.length > 0 ? (
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          {c.repairedPhotos.map((photo, index) => (
+                            <img
+                              key={index}
+                              src={`http://localhost:3001${photo}`}
+                              alt={`Repaired photo ${index + 1}`}
+                              style={{ width: '50px', height: '50px', objectFit: 'cover', borderRadius: '4px' }}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default ComplaintsPage;

@@ -1,0 +1,6 @@
+roomName,roomType,capacity,status
+Classroom 201,CLASSROOM,50,AVAILABLE
+Chemistry Lab 2,LAB,35,BOOKED
+Main Auditorium,AUDITORIUM,220,UNDER MAINTENANCE
+Back Ground,BACK_GROUND,300,AVAILABLE
+Front Ground,FRONT_GROUND,300,AVAILABLE
