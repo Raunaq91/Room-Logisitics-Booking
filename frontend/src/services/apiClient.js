@@ -32,6 +32,7 @@ export const endpoints = {
   notifications: "/notifications",
   timeslots: "/timeslots",
   timetables: "/timetables",
-  users: "/users"
+  users: "/users",
+  migrateRooms: "/rooms/migrate/fix-maintenance"
 };
 

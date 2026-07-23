@@ -16,7 +16,6 @@ const VALID_ROOM_TYPES = [
 function normalizeStatus(value) {
   if (!value) return "AVAILABLE";
   const status = String(value).trim().toUpperCase().replace(/_/g, " ");
-  if (status === "UNDER MAINTENANCE") return "UNDER MAINTENANCE";
   if (status === "BOOKED") return "BOOKED";
   return "AVAILABLE";
 }
@@ -241,6 +240,51 @@ router.get("/", permit("rooms", "READ"), async (req, res) => {
     res.json(roomsWithAvailability);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Update room by id
+router.put("/:id", permit("rooms", "WRITE"), async (req, res) => {
+  try {
+    const { roomName, roomType, capacity, status } = req.body;
+    const updateData = {};
+
+    if (roomName) updateData.roomName = roomName;
+    if (roomType) updateData.roomType = roomType;
+    if (capacity) updateData.capacity = capacity;
+    if (status) updateData.status = normalizeStatus(status);
+
+    const updatedRoom = await Room.findByIdAndUpdate(
+      req.params.id,
+      updateData,
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedRoom) {
+      return res.status(404).json({ error: "Room not found" });
+    }
+
+    res.json(updatedRoom);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Migrate rooms: Change all UNDER_MAINTENANCE status to AVAILABLE
+router.post("/migrate/fix-maintenance", permit("rooms", "WRITE"), async (req, res) => {
+  try {
+    const result = await Room.updateMany(
+      { status: "UNDER_MAINTENANCE" },
+      { $set: { status: "AVAILABLE" } }
+    );
+
+    res.json({
+      message: "Migration complete",
+      modifiedCount: result.modifiedCount,
+      matchedCount: result.matchedCount
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
 });
 

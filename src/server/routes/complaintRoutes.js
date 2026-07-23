@@ -74,7 +74,7 @@ router.post("/create", permit("complaints", "WRITE"), async (req, res) => {
 // Create equipment failure complaint (admin, faculty, students)
 router.post("/equipment-failure", permit("complaints", "WRITE"), upload.array('photos', 5), async (req, res) => {
   try {
-    const { complaintInfo, roomName, messageText } = req.body;
+    const { complaintInfo, roomName, messageText, priority } = req.body;
     if (!complaintInfo || typeof complaintInfo !== "string") {
       return res.status(400).json({ error: "Complaint information is required." });
     }
@@ -93,6 +93,7 @@ router.post("/equipment-failure", permit("complaints", "WRITE"), upload.array('p
       complaintInfo: complaintInfo.trim(),
       roomName: roomName.trim(),
       messageText: messageText?.trim() || "",
+      priority: priority || "Normal",
       photos: photoPaths,
       user: req.user?._id,
       fullName: req.user?.fullName || "Unknown User"

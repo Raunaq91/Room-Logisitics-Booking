@@ -15,12 +15,19 @@ router.post("/create", permit("bookings", "WRITE"), async (req, res) => {
     if (!roomDoc) {
       return res.status(404).json({ error: "Selected room not found." });
     }
-    if (roomDoc.status === "UNDER MAINTENANCE") {
-      return res.status(409).json({ error: "This room is currently under maintenance and cannot be booked." });
-    }
 
     // Parse slot times
     const [startTime, endTime] = slot.split('-');
+
+    // Check if booking time is in the past
+    const now = new Date();
+    const bookingDateTime = new Date(bookingDate);
+    const [hours, minutes] = startTime.split(':').map(Number);
+    bookingDateTime.setHours(hours, minutes, 0, 0);
+
+    if (bookingDateTime < now) {
+      return res.status(400).json({ error: "Cannot book a room for a past date or time. Please select a future date and time." });
+    }
 
     // Get day of week
     const date = new Date(bookingDate);

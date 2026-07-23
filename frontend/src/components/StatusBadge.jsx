@@ -5,10 +5,13 @@ function classForStatus(status) {
     .toUpperCase()
     .replace(/\s+/g, "_");
 
-  if (["APPROVED", "AVAILABLE", "RESOLVED"].includes(s)) return "badge badge--success";
-  if (["PENDING", "IN_PROGRESS", "BOOKED"].includes(s)) return "badge badge--warning";
-  if (["REJECTED", "UNDER_MAINTENANCE"].includes(s)) return "badge badge--danger";
-  if (["OPEN"].includes(s)) return "badge badge--info";
+  // Treat UNDER_MAINTENANCE as AVAILABLE for display
+  const displayStatus = s === "UNDER_MAINTENANCE" ? "AVAILABLE" : s;
+
+  if (["APPROVED", "AVAILABLE", "RESOLVED"].includes(displayStatus)) return "badge badge--success";
+  if (["PENDING", "IN_PROGRESS", "BOOKED"].includes(displayStatus)) return "badge badge--warning";
+  if (["REJECTED"].includes(displayStatus)) return "badge badge--danger";
+  if (["OPEN"].includes(displayStatus)) return "badge badge--info";
   return "badge badge--neutral";
 }
 

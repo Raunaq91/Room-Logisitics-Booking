@@ -8,10 +8,13 @@ function RoomsPage() {
   const { data: rooms, loading, error, refetch } = useFetch(endpoints.rooms);
   const { data: timeSlots } = useFetch(endpoints.timeslots);
   const { data: users } = useFetch(endpoints.users);
+  const { data: complaints } = useFetch(endpoints.complaints);
+  const { data: bookings } = useFetch(endpoints.bookings);
   const [seedLoading, setSeedLoading] = useState(false);
   const [addLoading, setAddLoading] = useState(false);
   const [csvLoading, setCsvLoading] = useState(false);
   const [deleteLoadingId, setDeleteLoadingId] = useState(null);
+  const [migrateLoading, setMigrateLoading] = useState(false);
   const [csvFile, setCsvFile] = useState(null);
   const [addForm, setAddForm] = useState({
     roomName: "",
@@ -55,27 +58,56 @@ function RoomsPage() {
               Add sample data or create your own room entries.
             </div>
           </div>
-          {can(userRole, "rooms", "WRITE") ? (
-            <button
-              className="btn btn--primary"
-              onClick={async () => {
-                setSeedLoading(true);
-                try {
-                  await api.post("/rooms/seed");
-                  refetch();
-                } catch (e) {
-                  alert(e?.response?.data?.error || e.message || "Seed failed");
-                } finally {
-                  setSeedLoading(false);
-                }
-              }}
-              disabled={seedLoading}
-            >
-              {seedLoading ? "Seeding…" : "Seed sample rooms"}
-            </button>
-          ) : (
-            <span style={{ color: "#0f766e" }}>Read-only room access</span>
-          )}
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+            {can(userRole, "rooms", "WRITE") ? (
+              <>
+                <button
+                  className="btn btn--primary"
+                  onClick={async () => {
+                    setSeedLoading(true);
+                    try {
+                      await api.post("/rooms/seed");
+                      refetch();
+                    } catch (e) {
+                      alert(e?.response?.data?.error || e.message || "Seed failed");
+                    } finally {
+                      setSeedLoading(false);
+                    }
+                  }}
+                  disabled={seedLoading}
+                >
+                  {seedLoading ? "Seeding…" : "Seed sample rooms"}
+                </button>
+                <button
+                  className="btn"
+                  style={{
+                    background: "#fef3c7",
+                    color: "#92400e",
+                    padding: "0.5rem 1rem",
+                    border: "none",
+                    cursor: "pointer"
+                  }}
+                  onClick={async () => {
+                    setMigrateLoading(true);
+                    try {
+                      const result = await api.post(endpoints.migrateRooms);
+                      alert(`Migration complete! Updated ${result.data.modifiedCount} rooms from UNDER_MAINTENANCE to AVAILABLE.`);
+                      refetch();
+                    } catch (e) {
+                      alert(e?.response?.data?.error || e.message || "Migration failed");
+                    } finally {
+                      setMigrateLoading(false);
+                    }
+                  }}
+                  disabled={migrateLoading}
+                >
+                  {migrateLoading ? "Migrating…" : "Fix maintenance status"}
+                </button>
+              </>
+            ) : (
+              <span style={{ color: "#0f766e" }}>Read-only room access</span>
+            )}
+          </div>
         </div>
 
         {can(userRole, "rooms", "WRITE") ? (
@@ -197,7 +229,6 @@ function RoomsPage() {
               >
                 <option value="AVAILABLE">AVAILABLE</option>
                 <option value="BOOKED">BOOKED</option>
-                <option value="UNDER_MAINTENANCE">UNDER_MAINTENANCE</option>
               </select>
             </div>
 
@@ -270,13 +301,14 @@ function RoomsPage() {
                 <th>Type</th>
                 <th>Capacity</th>
                 <th>Status</th>
+                <th>Booked Slots</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {Array.isArray(rooms) && rooms.length === 0 && (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={7}>
                     <div className="empty-state">No rooms yet.</div>
                   </td>
                 </tr>
@@ -289,7 +321,23 @@ function RoomsPage() {
                     <td>{room.roomType}</td>
                     <td>{room.capacity}</td>
                     <td>
-                      <StatusBadge status={room.availability?.status || room.status} />
+                      <StatusBadge status={((room.availability?.status || room.status) === "UNDER MAINTENANCE") ? "AVAILABLE" : (room.availability?.status || room.status)} />
+                      {Array.isArray(complaints) && complaints.filter(c => c.roomName === room.roomName && c.complaintStatus !== "RESOLVED").length > 0 && (
+                        <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.5rem" }}>
+                          <div style={{ fontWeight: 600, marginBottom: "0.25rem", color: "#dc2626" }}>Complaints:</div>
+                          {complaints.filter(c => c.roomName === room.roomName && c.complaintStatus !== "RESOLVED").map((complaint, idx) => (
+                            <div key={idx} style={{ marginBottom: "0.25rem", paddingLeft: "0.5rem", borderLeft: "2px solid #dc2626" }}>
+                              <div><strong>{complaint.complaintInfo}</strong></div>
+                              <div style={{ fontSize: "0.75rem", color: "#6b7280" }}>Status: <span style={{ color: complaint.complaintStatus === "RESOLVED" ? "#10b981" : complaint.complaintStatus === "IN_PROGRESS" ? "#f59e0b" : "#ef4444" }}>{complaint.complaintStatus}</span></div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {Array.isArray(complaints) && complaints.filter(c => c.roomName === room.roomName && c.complaintStatus !== "RESOLVED").length === 0 && (
+                        <div style={{ fontSize: "0.8rem", color: "#10b981", marginTop: "0.5rem" }}>
+                          ✓ No complaints
+                        </div>
+                      )}
                       {room.availability?.bookedSlots?.length > 0 && (
                         <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.25rem" }}>
                           <div style={{ fontWeight: 600, marginBottom: "0.25rem" }}>Booked slots:</div>
@@ -301,6 +349,41 @@ function RoomsPage() {
                           ))}
                         </div>
                       )}
+                    </td>
+                    <td>
+                      {(() => {
+                        const now = new Date();
+                        const roomBookings = Array.isArray(bookings) 
+                          ? bookings.filter(b => {
+                              if (b.room?._id !== room._id || b.status === "REJECTED") {
+                                return false;
+                              }
+                              // Check if booking is in the future
+                              const bookingDateTime = new Date(b.bookingDate);
+                              const [hours, minutes] = b.slot.split('-')[0].split(':').map(Number);
+                              bookingDateTime.setHours(hours, minutes, 0, 0);
+                              return bookingDateTime >= now;
+                            })
+                          : [];
+                        
+                        if (roomBookings.length === 0) {
+                          return <div style={{ fontSize: "0.8rem", color: "#10b981" }}>✓ No upcoming bookings</div>;
+                        }
+                        
+                        return (
+                          <div style={{ fontSize: "0.8rem", color: "#64748b" }}>
+                            {roomBookings.map((booking, idx) => (
+                              <div key={booking._id || idx} style={{ marginBottom: "0.35rem", paddingBottom: "0.35rem", borderBottom: idx < roomBookings.length - 1 ? "1px solid #e2e8f0" : "none" }}>
+                                <div style={{ fontWeight: 600, color: "#1e40af" }}>{booking.slot}</div>
+                                <div>{booking.user?.fullName || booking.user?.email || "Unknown"}</div>
+                                <div style={{ fontSize: "0.75rem", color: booking.status === "APPROVED" ? "#10b981" : "#f59e0b" }}>
+                                  {new Date(booking.bookingDate).toLocaleDateString()} ({booking.status})
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td>
                       {can(userRole, "rooms", "WRITE") ? (
@@ -391,13 +474,13 @@ function RoomsPage() {
               {Array.isArray(rooms) &&
                 rooms.map((room) => {
                   const roomStatus = room.availability?.status || room.status;
+                  const displayStatus = roomStatus === "UNDER MAINTENANCE" ? "AVAILABLE" : roomStatus;
                   return (
                     <option
                       key={room._id}
                       value={room._id}
-                      disabled={roomStatus === "UNDER_MAINTENANCE"}
                     >
-                      {room.roomName} ({roomStatus === "UNDER_MAINTENANCE" ? "UNDER MAINTENANCE - unavailable" : roomStatus})
+                      {room.roomName} ({displayStatus})
                     </option>
                   );
                 })}
@@ -418,11 +501,30 @@ function RoomsPage() {
             >
               <option value="">Choose a slot...</option>
               {Array.isArray(timeSlots) &&
-                timeSlots.map((slot) => (
-                  <option key={slot._id} value={`${slot.startTime}-${slot.endTime}`}>
-                    {slot.startTime} - {slot.endTime}
-                  </option>
-                ))}
+                timeSlots.map((slot) => {
+                  // Check if slot is in the past for today's date
+                  const now = new Date();
+                  const todayStr = new Date().toISOString().split('T')[0];
+                  const isToday = bookingForm.bookingDate === todayStr;
+                  let isSlotPassed = false;
+
+                  if (isToday) {
+                    const [hours, minutes] = slot.startTime.split(':').map(Number);
+                    const slotTime = new Date();
+                    slotTime.setHours(hours, minutes, 0, 0);
+                    isSlotPassed = slotTime < now;
+                  }
+
+                  return (
+                    <option
+                      key={slot._id}
+                      value={`${slot.startTime}-${slot.endTime}`}
+                      disabled={isSlotPassed}
+                    >
+                      {slot.startTime} - {slot.endTime} {isSlotPassed ? "(Passed)" : ""}
+                    </option>
+                  );
+                })}
             </select>
           </div>
 
@@ -434,9 +536,14 @@ function RoomsPage() {
               id="bookingDate"
               className="field__input"
               type="date"
+              min={new Date().toISOString().split('T')[0]}
               value={bookingForm.bookingDate}
               onChange={(e) =>
-                setBookingForm((f) => ({ ...f, bookingDate: e.target.value }))
+                setBookingForm((f) => ({ 
+                  ...f, 
+                  bookingDate: e.target.value,
+                  slot: "" // Reset slot when date changes
+                }))
               }
             />
           </div>
@@ -462,6 +569,17 @@ function RoomsPage() {
               className="btn btn--primary"
               disabled={bookingLoading || (userRole !== "FACULTY" && !bookingForm.userId) || !bookingForm.roomId || !bookingForm.slot || !bookingForm.purpose}
               onClick={async () => {
+                // Validate that booking time is not in the past
+                const now = new Date();
+                const bookingDateTime = new Date(bookingForm.bookingDate);
+                const [hours, minutes] = bookingForm.slot.split('-')[0].split(':').map(Number);
+                bookingDateTime.setHours(hours, minutes, 0, 0);
+
+                if (bookingDateTime < now) {
+                  alert("Cannot book a room for a past date or time. Please select a future date and time.");
+                  return;
+                }
+
                 setBookingLoading(true);
                 try {
                   await api.post("/bookings/create", {

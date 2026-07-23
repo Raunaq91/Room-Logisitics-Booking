@@ -236,6 +236,67 @@ function DashboardPage() {
               </div>
             )}
           </div>
+
+          <div className="card" style={{ marginTop: "1.5rem" }}>
+            <h2 style={{ marginBottom: "1rem" }}>All room bookings</h2>
+            {bookings.length === 0 ? (
+              <div className="alert alert--info">No room bookings available.</div>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Room name</th>
+                      <th>Room type</th>
+                      <th>Capacity</th>
+                      <th>Booking date</th>
+                      <th>Time slot</th>
+                      <th>Booked by</th>
+                      <th>Purpose</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bookings.map((booking) => {
+                      const bookingDate = booking.bookingDate ? new Date(booking.bookingDate) : null;
+                      const statusColor = {
+                        "APPROVED": "#10b981",
+                        "PENDING": "#f59e0b",
+                        "REJECTED": "#ef4444"
+                      };
+
+                      return (
+                        <tr key={booking._id}>
+                          <td>{booking.room?.roomName || "—"}</td>
+                          <td>{booking.room?.roomType || "—"}</td>
+                          <td>{booking.room?.capacity || "—"}</td>
+                          <td>{bookingDate ? bookingDate.toLocaleDateString() : "—"}</td>
+                          <td>{booking.slot || "—"}</td>
+                          <td>{booking.user?.fullName || booking.user?.email || "Unknown"}</td>
+                          <td>{booking.purpose || "—"}</td>
+                          <td>
+                            <span 
+                              style={{
+                                display: "inline-block",
+                                padding: "0.25rem 0.75rem",
+                                borderRadius: "0.25rem",
+                                backgroundColor: statusColor[booking.status] || "#6b7280",
+                                color: "white",
+                                fontSize: "0.875rem",
+                                fontWeight: "500"
+                              }}
+                            >
+                              {booking.status}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </>
       )}
     </div>

@@ -8,6 +8,11 @@ const complaintSchema = new mongoose.Schema(
       enum: ["OPEN", "IN_PROGRESS", "RESOLVED"],
       default: "OPEN"
     },
+    priority: {
+      type: String,
+      enum: ["Low", "Normal", "High", "Urgent"],
+      default: "Normal"
+    },
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     fullName: String,
     roomName: { type: String, required: true },

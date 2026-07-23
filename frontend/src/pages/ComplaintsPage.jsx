@@ -9,6 +9,7 @@ function ComplaintsPage() {
   const [roomName, setRoomName] = useState("");
   const [messageText, setMessageText] = useState("");
   const [photos, setPhotos] = useState([]);
+  const [priority, setPriority] = useState("Normal");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
 
@@ -37,6 +38,7 @@ function ComplaintsPage() {
       formData.append('complaintInfo', trimmedInfo);
       formData.append('roomName', roomName.trim());
       formData.append('messageText', messageText.trim());
+      formData.append('priority', priority);
       photos.forEach((photo, index) => {
         formData.append('photos', photo);
       });
@@ -49,6 +51,7 @@ function ComplaintsPage() {
       setComplaintInfo("");
       setMessageText("");
       setPhotos([]);
+      setPriority("Normal");
       refetch();
     } catch (err) {
       setSubmitError(err.response?.data?.error || err.message || "Submission failed.");
@@ -129,6 +132,25 @@ function ComplaintsPage() {
               </p>
             )}
           </div>
+          <div className="field">
+            <label className="field__label" htmlFor="priority">
+              Priority Level
+            </label>
+            <select
+              id="priority"
+              className="field__input"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+            >
+              <option value="Low">Low - More than 1 week</option>
+              <option value="Normal">Normal - 5 days to 1 week</option>
+              <option value="High">High - 1 to 2 days</option>
+              <option value="Urgent">Urgent - Less than 1 day</option>
+            </select>
+            <p style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.25rem" }}>
+              Select a priority based on how soon the equipment needs to be fixed.
+            </p>
+          </div>
           {submitError && (
             <div className="alert alert--error" role="alert">
               {submitError}
@@ -164,6 +186,7 @@ function ComplaintsPage() {
                 <th>Full name</th>
                 <th>Room</th>
                 <th>Info</th>
+                <th>Priority</th>
                 <th>Status</th>
                 <th>Message</th>
                 <th>Photos</th>
@@ -173,7 +196,7 @@ function ComplaintsPage() {
             <tbody>
               {Array.isArray(complaints) && complaints.length === 0 && (
                 <tr>
-                  <td colSpan={9}>
+                  <td colSpan={10}>
                     <div className="empty-state">No complaints yet.</div>
                   </td>
                 </tr>
@@ -190,6 +213,19 @@ function ComplaintsPage() {
                     <td>{c.fullName || c.user?.fullName}</td>
                     <td>{c.roomName || "—"}</td>
                     <td>{c.complaintInfo}</td>
+                    <td>
+                      <span style={{
+                        display: 'inline-block',
+                        padding: '0.25rem 0.75rem',
+                        borderRadius: '0.25rem',
+                        backgroundColor: c.priority === 'Urgent' ? '#ef4444' : c.priority === 'High' ? '#f97316' : c.priority === 'Normal' ? '#eab308' : '#22c55e',
+                        color: 'white',
+                        fontSize: '0.875rem',
+                        fontWeight: '500'
+                      }}>
+                        {c.priority === 'Urgent' ? 'Urgent (<1 day)' : c.priority === 'High' ? 'High (1-2 days)' : c.priority === 'Normal' ? 'Normal (5d-1w)' : 'Low (>1 week)'}
+                      </span>
+                    </td>
                     <td>
                       <StatusBadge status={c.complaintStatus} />
                     </td>
