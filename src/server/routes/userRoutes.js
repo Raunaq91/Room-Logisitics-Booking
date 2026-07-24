@@ -32,12 +32,9 @@ const seedUsers = async () => {
 
 // Register User
 router.post("/register", async (req, res) => {
-  try {
-    const user = await User.create(req.body);
-    res.json(user);
-  } catch (err) {
-    res.status(400).json({ error: err.message });
-  }
+  res.status(403).json({
+    error: "Registration is disabled. Please contact the administrator."
+  });
 });
 
 // Seed sample users

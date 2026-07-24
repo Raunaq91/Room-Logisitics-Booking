@@ -5,6 +5,7 @@ import StatusBadge from "../components/StatusBadge.jsx";
 
 function ComplaintsPage() {
   const { data: complaints, loading, error, refetch } = useFetch(endpoints.complaints);
+  const { data: roomsData } = useFetch(endpoints.rooms);
   const [complaintInfo, setComplaintInfo] = useState("");
   const [roomName, setRoomName] = useState("");
   const [messageText, setMessageText] = useState("");
@@ -12,6 +13,32 @@ function ComplaintsPage() {
   const [priority, setPriority] = useState("Normal");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+
+  const getPriorityStyle = (priorityValue) => {
+    switch (priorityValue) {
+      case "Urgent":
+        return { backgroundColor: "#fee2e2", color: "#b91c1c", border: "1px solid #fca5a5" };
+      case "High":
+        return { backgroundColor: "#ffedd5", color: "#c2410c", border: "1px solid #fdba74" };
+      case "Normal":
+        return { backgroundColor: "#fef3c7", color: "#a16207", border: "1px solid #fde68a" };
+      default:
+        return { backgroundColor: "#dcfce7", color: "#166534", border: "1px solid #86efac" };
+    }
+  };
+
+  const getPriorityLabel = (priorityValue) => {
+    switch (priorityValue) {
+      case "Urgent":
+        return "Urgent (<1 day)";
+      case "High":
+        return "High (1-2 days)";
+      case "Normal":
+        return "Normal (5d-1w)";
+      default:
+        return "Low (>1 week)";
+    }
+  };
 
   const handleSubmit = async () => {
     const trimmedInfo = complaintInfo.trim();
@@ -49,6 +76,7 @@ function ComplaintsPage() {
         },
       });
       setComplaintInfo("");
+      setRoomName("");
       setMessageText("");
       setPhotos([]);
       setPriority("Normal");
@@ -92,15 +120,24 @@ function ComplaintsPage() {
           </div>
           <div className="field">
             <label className="field__label" htmlFor="roomName">
-              Room name
+              Room
             </label>
-            <input
+            <select
               id="roomName"
               className="field__input"
               value={roomName}
               onChange={(e) => setRoomName(e.target.value)}
-              placeholder="e.g., Lab 101"
-            />
+              required
+            >
+              <option value="" disabled>
+                Select room
+              </option>
+              {Array.isArray(roomsData) && roomsData.map((room) => (
+                <option key={room._id || room.roomName} value={room.roomName}>
+                  {room.roomName}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="field">
             <label className="field__label" htmlFor="messageText">
@@ -150,6 +187,36 @@ function ComplaintsPage() {
             <p style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.25rem" }}>
               Select a priority based on how soon the equipment needs to be fixed.
             </p>
+            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginTop: "0.4rem" }}>
+              {[
+                { label: "Urgent", color: "#b91c1c" },
+                { label: "High", color: "#c2410c" },
+                { label: "Normal", color: "#a16207" },
+                { label: "Low", color: "#166534" }
+              ].map((item) => (
+                <span
+                  key={item.label}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "0.35rem",
+                    fontSize: "0.8rem",
+                    color: "#475569"
+                  }}
+                >
+                  <span
+                    style={{
+                      width: "0.7rem",
+                      height: "0.7rem",
+                      borderRadius: "999px",
+                      backgroundColor: item.color,
+                      display: "inline-block"
+                    }}
+                  />
+                  {item.label}
+                </span>
+              ))}
+            </div>
           </div>
           {submitError && (
             <div className="alert alert--error" role="alert">
@@ -185,6 +252,7 @@ function ComplaintsPage() {
                 <th>User</th>
                 <th>Full name</th>
                 <th>Room</th>
+                <th>Date of Complaint</th>
                 <th>Info</th>
                 <th>Priority</th>
                 <th>Status</th>
@@ -212,18 +280,33 @@ function ComplaintsPage() {
                     <td>{c.user?.email || c.user}</td>
                     <td>{c.fullName || c.user?.fullName}</td>
                     <td>{c.roomName || "—"}</td>
+                    <td>
+                      {c.createdAt ? new Date(c.createdAt).toLocaleString() : "—"}
+                    </td>
                     <td>{c.complaintInfo}</td>
                     <td>
-                      <span style={{
-                        display: 'inline-block',
-                        padding: '0.25rem 0.75rem',
-                        borderRadius: '0.25rem',
-                        backgroundColor: c.priority === 'Urgent' ? '#ef4444' : c.priority === 'High' ? '#f97316' : c.priority === 'Normal' ? '#eab308' : '#22c55e',
-                        color: 'white',
-                        fontSize: '0.875rem',
-                        fontWeight: '500'
-                      }}>
-                        {c.priority === 'Urgent' ? 'Urgent (<1 day)' : c.priority === 'High' ? 'High (1-2 days)' : c.priority === 'Normal' ? 'Normal (5d-1w)' : 'Low (>1 week)'}
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.4rem',
+                          padding: '0.25rem 0.75rem',
+                          borderRadius: '0.25rem',
+                          fontSize: '0.875rem',
+                          fontWeight: '500',
+                          ...getPriorityStyle(c.priority)
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: '0.7rem',
+                            height: '0.7rem',
+                            borderRadius: '999px',
+                            backgroundColor: c.priority === 'Urgent' ? '#b91c1c' : c.priority === 'High' ? '#c2410c' : c.priority === 'Normal' ? '#a16207' : '#166534',
+                            display: 'inline-block'
+                          }}
+                        />
+                        {getPriorityLabel(c.priority)}
                       </span>
                     </td>
                     <td>

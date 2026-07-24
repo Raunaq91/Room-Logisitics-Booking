@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { api, endpoints } from "../services/apiClient";
 
 function LoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -15,7 +16,7 @@ function LoginPage() {
     setError(null);
 
     try {
-      const res = await api.post(endpoints.login, { email, password });
+      const res = await api.post(endpoints.login, { email, password, role });
       const user = res.data.user;
       window.localStorage.setItem("currentUser", JSON.stringify(user));
       navigate("/dashboard");
@@ -75,6 +76,26 @@ function LoginPage() {
                 required
               />
             </div>
+            <div className="field">
+              <label className="field__label" htmlFor="role">
+                Role
+              </label>
+              <select
+                id="role"
+                className="field__input"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                required
+              >
+                <option value="" disabled>
+                  Select role
+                </option>
+                <option value="ADMIN">Admin</option>
+                <option value="FACULTY">Faculty</option>
+                <option value="STUDENT">Student</option>
+                <option value="MAINTENANCE">Maintenance</option>
+              </select>
+            </div>
             {error && (
               <div className="alert alert--error" role="alert">
                 {error}
@@ -89,12 +110,6 @@ function LoginPage() {
               {loading ? "Signing in…" : "Sign in"}
             </button>
           </form>
-          <p style={{ textAlign: "center", marginTop: "1rem" }}>
-            New member?{" "}
-            <Link to="/register" style={{ color: "var(--primary)" }}>
-              Register here
-            </Link>
-          </p>
         </div>
       </div>
     </div>
